@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Math Journey: Road to Castle</title>
+    <style>
+        :root { --primary: #2c3e50; --sky: #87CEEB; --grass: #7cfc00; --gold: #ffd700; }
+        body { font-family: 'Arial', sans-serif; background: #e0f7fa; margin: 0; display: flex; flex-direction: column; align-items: center; }
+        
+        /* Peta Perjalanan */
+        #map-container { 
+            width: 100%; max-width: 800px; height: 200px; 
+            background: linear-gradient(to bottom, var(--sky) 70%, var(--grass) 70%);
+            position: relative; border-bottom: 5px solid #555; overflow: hidden; margin-top: 20px;
+            border-radius: 20px 20px 0 0;
+        }
+        #path { 
+            position: absolute; bottom: 20px; width: 100%; height: 10px; 
+            border-top: 4px dashed rgba(255,255,255,0.5); 
+        }
+        #character { 
+            position: absolute; bottom: 30px; left: 5%; font-size: 50px; 
+            transition: left 1s ease-in-out, transform 0.3s; z-index: 10;
+        }
+        .landmark { position: absolute; bottom: 30px; font-size: 40px; }
+        #castle { right: 20px; font-size: 80px; }
+
+        /* Area Game */
+        #game-box { 
+            background: white; width: 90%; max-width: 600px; padding: 25px; 
+            border-radius: 0 0 20px 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            text-align: center; margin-bottom: 50px;
+        }
+        .hidden { display: none; }
+        .btn { 
+            padding: 15px 25px; margin: 8px; border: none; border-radius: 12px; 
+            cursor: pointer; font-size: 16px; font-weight: bold; transition: 0.2s;
+            background: #f0f0f0; border: 2px solid #ddd; width: 100%;
+        }
+        .btn:hover { background: #e3f2fd; border-color: #2196f3; }
+        .btn-start { background: #4caf50; color: white; width: auto; }
+        .level-indicator { color: #1976d2; font-weight: bold; margin-bottom: 10px; font-size: 1.2rem; }
+        input[type="text"], select { padding: 12px; width: 80%; margin: 10px 0; border-radius: 8px; border: 1px solid #ccc; }
+    </style>
+</head>
+<body>
+
+<div id="map-container" class="hidden">
+    <div id="path"></div>
+    <div id="start-sign" class="landmark" style="left: 5%;">🚩</div>
+    <div id="castle" class="landmark">🏰</div>
+    <div id="character">👦</div>
+</div>
+
+<div id="game-box">
+    <div id="screen-login">
+        <h1 style="color: #2c3e50;">🏙️ Math Journey</h1>
+        <p>Masukkan identitasmu untuk mulai bertualang!</p>
+        <input type="text" id="p-name" placeholder="Nama Lengkap">
+        <select id="p-gender">
+            <option value="L">Laki-laki</option>
+            <option value="P">Perempuan</option>
+        </select>
+        <br><br>
+        <button class="btn btn-start" onclick="initGame()">Mulai Perjalanan!</button>
+    </div>
+
+    <div id="screen-quiz" class="hidden">
+        <div id="info-lvl" class="level-indicator">Level 1: Kota Aljabar</div>
+        <div id="question-box">
+            <h3 id="q-text">Pertanyaan akan muncul di sini?</h3>
+            <div id="options"></div>
+        </div>
+        <p id="progress-text" style="color: #666; font-size: 0.9rem; margin-top: 20px;"></p>
+    </div>
+
+    <div id="screen-finish" class="hidden">
+        <h1 style="color: #fbc02d;">🏆 SELAMAT!</h1>
+        <p id="congrats-msg"></p>
+        <p>Kamu telah sampai di Istana Matematika dan menguasai materi Kelas 7, 8, dan 9.</p>
+        <button class="btn btn-start" onclick="location.reload()">Main Lagi</button>
+    </div>
+</div>
+
+<script>
+    let currentQ = 0;
+    let name = "";
+    let gender = "";
+    let baseIcon = "👦";
+
+    const questions = [
+        // LEVEL 1: KELAS 7 (ALJABAR) - 10 SOAL
+        { q: "Jika harga sebuah permen adalah x, maka harga 7 permen adalah...", a: ["x+7", "7x", "x-7", "7/x"], c: 1, lvl: 1 },
+        { q: "Koefisien dari x pada bentuk aljabar 5x - 3 adalah...", a: ["5", "-3", "x", "3"], c: 0, lvl: 1 },
+        { q: "Variabel dari bentuk 2p + 5q adalah...", a: ["2 dan 5", "p dan q", "2p dan 5q", "7pq"], c: 1, lvl: 1 },
+        { q: "Konstanta dari 4x^2 - 3x + 8 adalah...", a: ["4", "-3", "8", "x"], c: 2, lvl: 1 },
+        { q: "Jika a=3, maka nilai dari 5a - 2 adalah...", a: ["13", "15", "10", "17"], c: 0, lvl: 1 },
+        { q: "Bentuk sederhana dari 3x + 2x adalah...", a: ["5x^2", "6x", "5x", "x"], c: 2, lvl: 1 },
+        { q: "Hasil dari 2(x + 4) adalah...", a: ["2x + 4", "2x + 8", "x + 8", "8x"], c: 1, lvl: 1 },
+        { q: "Kalimat terbuka: x + 5 = 12. Nilai x adalah...", a: ["5", "6", "7", "8"], c: 2, lvl: 1 },
+        { q: "Penyelesaian dari 3x = 15 adalah...", a: ["3", "5", "15", "45"], c: 1, lvl: 1 },
+        { q: "Pertidaksamaan dari 'x lebih dari 10' adalah...", a: ["x < 10", "x = 10", "x > 10", "x <= 10"], c: 2, lvl: 1 },
+
+        // LEVEL 2: KELAS 8 (RELASI & FUNGSI) - 10 SOAL
+        { q: "Himpunan A = {2, 3, 5} disebut himpunan bilangan...", a: ["Genap", "Ganjil", "Prima", "Cacah"], c: 2, lvl: 2 },
+        { q: "Jika f(x) = 3x - 1, maka f(2) adalah...", a: ["5", "6", "7", "4"], c: 0, lvl: 2 },
+        { q: "Relasi '(1,a), (2,b), (3,c)' merupakan contoh...", a: ["Himpunan", "Fungsi", "Variabel", "Konstanta"], c: 1, lvl: 2 },
+        { q: "Sumbu mendatar pada koordinat Cartesius disebut...", a: ["Absis (x)", "Ordinat (y)", "Titik Pusat", "Kuadrat"], c: 0, lvl: 2 },
+        { q: "Titik (3, -2) berada di kuadran...", a: ["I", "II", "III", "IV"], c: 3, lvl: 2 },
+        { q: "Gradien garis y = 4x + 1 adalah...", a: ["1", "y", "4", "x"], c: 2, lvl: 2 },
+        { q: "Persamaan garis yang melalui pusat (0,0) adalah...", a: ["y = mx", "y = x + c", "x = 5", "y = 2"], c: 0, lvl: 2 },
+        { q: "Fungsi f(x) = 5. Jika x = 10, maka nilainya...", a: ["50", "10", "5", "15"], c: 2, lvl: 2 },
+        { q: "Simbol f: A -> B berarti...", a: ["A tambah B", "Fungsi A ke B", "A sama dengan B", "Himpunan A"], c: 1, lvl: 2 },
+        { q: "Gradien garis yang sejajar sumbu X adalah...", a: ["1", "Tak terhingga", "0", "-1"], c: 2, lvl: 2 },
+
+        // LEVEL 3: KELAS 9 (SPLDV & LANJUTAN) - 10 SOAL
+        { q: "Jika x + y = 10 dan x - y = 2, maka x adalah...", a: ["4", "5", "6", "8"], c: 2, lvl: 3 },
+        { q: "Penyelesaian dari 2x + y = 5 jika x = 2 adalah...", a: ["y=1", "y=2", "y=0", "y=3"], c: 0, lvl: 3 },
+        { q: "Harga 2 buku = 10.000. Maka harga 5 buku...", a: ["20.000", "25.000", "30.000", "15.000"], c: 1, lvl: 3 },
+        { q: "Sistem Persamaan Linear Dua Variabel disingkat...", a: ["PLSV", "SPLDV", "SPLTV", "SPK"], c: 1, lvl: 3 },
+        { q: "Metode menghilangkan satu variabel disebut...", a: ["Substitusi", "Eliminasi", "Grafik", "Campuran"], c: 1, lvl: 3 },
+        { q: "Jika 3x + 2y = 12 dan y = 0, maka x = ...", a: ["2", "3", "4", "6"], c: 2, lvl: 3 },
+        { q: "Grafik dari y = x adalah garis yang...", a: ["Mendatar", "Tegak", "Miring 45 derajat", "Melengkung"], c: 2, lvl: 3 },
+        { q: "Dua garis saling berpotongan di satu titik jika...", a: ["Gradien sama", "Gradien berbeda", "Garis sejajar", "Garis berhimpit"], c: 1, lvl: 3 },
+        { q: "Jika x = y, maka 5x - 2y dapat ditulis...", a: ["3x", "7x", "3y", "Semua benar"], c: 3, lvl: 3 },
+        { q: "Langkah terakhir pengerjaan soal matematika adalah...", a: ["Tidur", "Berdoa", "Cek kembali", "Menangis"], c: 2, lvl: 3 }
+    ];
+
+    function initGame() {
+        name = document.getElementById('p-name').value;
+        gender = document.getElementById('p-gender').value;
+        if (!name) { alert("Isi namamu dulu!"); return; }
+        
+        baseIcon = (gender === "L") ? "👦" : "👧";
+        document.getElementById('character').innerText = baseIcon;
+        
+        document.getElementById('screen-login').classList.add('hidden');
+        document.getElementById('map-container').classList.remove('hidden');
+        document.getElementById('screen-quiz').classList.remove('hidden');
+        
+        loadQuestion();
+    }
+
+    function loadQuestion() {
+        const q = questions[currentQ];
+        
+        // Update Tampilan Karakter & Level
+        if (q.lvl === 1) {
+            document.getElementById('info-lvl').innerText = "Level 1: Kota Aljabar (Kelas 7)";
+            document.getElementById('character').innerText = baseIcon; // Seragam Biasa
+        } else if (q.lvl === 2) {
+            document.getElementById('info-lvl').innerText = "Level 2: Metropolis Relasi (Kelas 8)";
+            document.getElementById('character').innerText = "🧗"; // Penjelajah
+        } else {
+            document.getElementById('info-lvl').innerText = "Level 3: Sky-High Persamaan (Kelas 9)";
+            document.getElementById('character').innerText = "🚀"; // Astronot
+        }
+
+        document.getElementById('q-text').innerText = q.q;
+        const optDiv = document.getElementById('options');
+        optDiv.innerHTML = "";
+        
+        q.a.forEach((opt, i) => {
+            const b = document.createElement('button');
+            b.className = "btn";
+            b.innerText = opt;
+            b.onclick = () => checkAns(i);
+            optDiv.appendChild(b);
+        });
+
+        document.getElementById('progress-text').innerText = `Langkah ke-${currentQ + 1} dari 30 menuju Istana`;
+        
+        // Gerakkan Karakter
+        let pos = (currentQ / questions.length) * 85 + 5;
+        document.getElementById('character').style.left = pos + "%";
+    }
+
+    function checkAns(idx) {
+        if (idx === questions[currentQ].c) {
+            alert("✅ Jawaban Tepat! Kamu melangkah maju.");
+            currentQ++;
+            if (currentQ < questions.length) {
+                loadQuestion();
+            } else {
+                finishGame();
+            }
+        } else {
+            alert("❌ Salah! Pikirkan lagi strateginya.");
+        }
+    }
+
+    function finishGame() {
+        document.getElementById('character').style.left = "85%";
+        document.getElementById('screen-quiz').classList.add('hidden');
+        document.getElementById('screen-finish').classList.remove('hidden');
+        document.getElementById('congrats-msg').innerText = `Luar biasa, ${name}!`;
+    }
+</script>
+
+</body>
+</html>
